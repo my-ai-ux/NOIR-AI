@@ -28,7 +28,7 @@ final class NOIRAPIClient {
     private init() {}
 
     let baseURL = "https://noir-agent.duckdns.org"
-    let apiKey = "PUT_YOUR_MASTER_KEY_HERE"
+    let apiKey = "noir_live_d2afc19dbf2040139b3902498987a2f1"
     let userId = "owner"
 
     private func makeRequest(path: String, method: String = "GET", body: Data? = nil, contentType: String = "application/json") -> URLRequest {

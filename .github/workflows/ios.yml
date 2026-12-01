@@ -1,0 +1,42 @@
+name: NOIR AI - iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Prepare iOS Build
+    runs-on: xcode-27
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: |
+          echo "Checking macOS runner..."
+          sw_vers
+
+          echo "Checking Xcode..."
+          xcodebuild -version
+
+          echo "Checking iOS SDK..."
+          xcodebuild -showsdks
+
+      - name: Check Project Structure
+        run: |
+          echo "Checking NOIR AI project..."
+
+          if [ -d "iOS/NOIR.xcodeproj" ]; then
+            echo "Xcode project found."
+            xcodebuild -list -project iOS/NOIR.xcodeproj
+          else
+            echo "NOIR AI iOS project has not been created yet."
+            echo "The Mac runner is ready for the next development step."
+          fi

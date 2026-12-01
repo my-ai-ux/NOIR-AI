@@ -1,6 +1,10 @@
 import SwiftUI
 import PhotosUI
 
+private let noirDark = Color(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0)
+private let noirGreen = Color(red: 16.0 / 255.0, green: 185.0 / 255.0, blue: 129.0 / 255.0)
+private let noirBubbleGray = Color(red: 241.0 / 255.0, green: 245.0 / 255.0, blue: 249.0 / 255.0)
+
 struct ContentView: View {
     @State private var messages: [ChatMessageItem] = []
     @State private var sessions: [ChatSessionItem] = []
@@ -57,7 +61,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color(hex: "0F172A"))
+                    .foregroundStyle(noirDark)
                     .frame(width: 38, height: 38)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 1))
@@ -79,11 +83,11 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(Color(hex: "10B981"))
+                        .fill(noirGreen)
                         .frame(width: 8, height: 8)
                     Text("NOIR AI")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color(hex: "0F172A"))
+                        .foregroundStyle(noirDark)
                     Text("• \(providerDisplayName(selectedProvider))")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -104,7 +108,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "square.and.pencil")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color(hex: "0F172A"))
+                    .foregroundStyle(noirDark)
                     .frame(width: 38, height: 38)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 1))
@@ -112,7 +116,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.white.opacity(0.85))
+        .background(Color.white.opacity(0.88))
     }
 
     private var chatScrollArea: some View {
@@ -128,13 +132,13 @@ struct ContentView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                        .stroke(Color(hex: "10B981").opacity(0.35), lineWidth: 1.5)
+                                        .stroke(noirGreen.opacity(0.35), lineWidth: 1.5)
                                 )
                                 .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
 
                             Text("كيف أساعدك اليوم؟")
                                 .font(.system(size: 21, weight: .bold))
-                                .foregroundStyle(Color(hex: "0F172A"))
+                                .foregroundStyle(noirDark)
                             Text("NOIR AI • محادثاتك محفوظة ومتصلة بالسيرفر مباشرة")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
@@ -160,7 +164,7 @@ struct ContentView: View {
                     if isSending {
                         HStack(spacing: 8) {
                             ProgressView()
-                                .tint(Color(hex: "10B981"))
+                                .tint(noirGreen)
                             Text("جاري التفكير...")
                                 .font(.system(size: 14))
                                 .foregroundStyle(.secondary)
@@ -188,10 +192,10 @@ struct ContentView: View {
                 Spacer(minLength: 42)
                 Text(msg.content)
                     .font(.system(size: 15))
-                    .foregroundStyle(Color(hex: "0F172A"))
+                    .foregroundStyle(noirDark)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 11)
-                    .background(Color(hex: "F1F5F9").opacity(0.9), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(noirBubbleGray.opacity(0.95), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(Color.black.opacity(0.06), lineWidth: 1)
@@ -202,12 +206,12 @@ struct ContentView: View {
                     .scaledToFill()
                     .frame(width: 32, height: 32)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color(hex: "10B981").opacity(0.35), lineWidth: 1))
+                    .overlay(Circle().stroke(noirGreen.opacity(0.35), lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(msg.content)
                         .font(.system(size: 15))
-                        .foregroundStyle(Color(hex: "0F172A"))
+                        .foregroundStyle(noirDark)
                         .textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,7 +219,7 @@ struct ContentView: View {
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color(hex: "10B981").opacity(0.18), lineWidth: 1)
+                        .stroke(noirGreen.opacity(0.18), lineWidth: 1)
                 )
                 Spacer(minLength: 20)
             }
@@ -251,7 +255,7 @@ struct ContentView: View {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(hex: "0F172A"))
+                        .foregroundStyle(noirDark)
                         .frame(width: 38, height: 38)
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 1))
@@ -260,7 +264,7 @@ struct ContentView: View {
                 TextField("اسأل NOIR AI...", text: $inputText, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.system(size: 15))
-                    .foregroundStyle(Color(hex: "0F172A"))
+                    .foregroundStyle(noirDark)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -279,7 +283,7 @@ struct ContentView: View {
                         .background(
                             (inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedImage == nil) || isSending
                             ? Color.gray.opacity(0.4)
-                            : Color(hex: "0F172A"),
+                            : noirDark,
                             in: Circle()
                         )
                 }
@@ -299,7 +303,7 @@ struct ContentView: View {
                     showHistorySheet = false
                 } label: {
                     Label("محادثة جديدة", systemImage: "plus.bubble")
-                        .foregroundStyle(Color(hex: "10B981"))
+                        .foregroundStyle(noirGreen)
                         .font(.system(size: 15, weight: .semibold))
                 }
 
@@ -314,7 +318,7 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(s.title)
                                 .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(Color(hex: "0F172A"))
+                                .foregroundStyle(noirDark)
                                 .lineLimit(1)
                             Text(s.updated_at)
                                 .font(.system(size: 11))
@@ -388,17 +392,5 @@ struct ContentView: View {
 
     private func providerDisplayName(_ id: String) -> String {
         providers.first(where: { $0.id == id })?.title ?? "NOIR AI"
-    }
-}
-
-extension Color {
-    init(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var int: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&int)
-        let r = Double((int >> 16) & 0xFF) / 255.0
-        let g = Double((int >> 8) & 0xFF) / 255.0
-        let b = Double(int & 0xFF) / 255.0
-        self.init(red: r, green: g, blue: b)
     }
 }

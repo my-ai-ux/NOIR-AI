@@ -23,6 +23,20 @@ struct ChatMessageItem: Identifiable, Codable {
     }
 }
 
+private enum NOIRClientError: LocalizedError {
+    case invalidImageData
+    case serverError(Int, String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidImageData:
+            return "تعذر تحويل الصورة إلى صيغة JPEG"
+        case .serverError(_, let message):
+            return message
+        }
+    }
+}
+
 final class NOIRAPIClient {
     static let shared = NOIRAPIClient()
     private init() {}
@@ -71,7 +85,7 @@ final class NOIRAPIClient {
 
     func uploadImage(_ image: UIImage) async throws -> String {
         guard let jpegData = image.jpegData(compressionQuality: 0.82) else {
-            throw URLError(.cannotConvertToBinaryData)
+            throw NOIRClientError.invalidImageData
         }
         let boundary = "Boundary-\(UUID().uuidString)"
         var req = try makeRequest(path: "/upload", method: "POST", contentType: "multipart/form-data; boundary=\(boundary)")
@@ -105,7 +119,7 @@ final class NOIRAPIClient {
 
         if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
             let errText = String(data: data, encoding: .utf8) ?? "خطأ من السيرفر"
-            throw NSError(domain: "NOIRAI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: errText])
+            throw NOIRClientError.serverError(http.statusCode, errText)
         }
 
         struct ChatResp: Decodable { let session_id: String; let reply: String }

@@ -1,9 +1,10 @@
-
 import SwiftUI
 
 struct ContentView: View {
     @State private var message = ""
     @State private var showHistory = false
+
+    @StateObject private var server = ServerStatusViewModel()
 
     private let purple = Color(
         red: 174 / 255,
@@ -14,8 +15,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black
-                    .ignoresSafeArea()
+                Color.black.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     header
@@ -25,6 +25,8 @@ struct ContentView: View {
                     welcomeView
 
                     Spacer()
+
+                    serverStatus
 
                     messageBar
                 }
@@ -39,6 +41,9 @@ struct ContentView: View {
             }
         }
         .tint(purple)
+        .task {
+            await server.checkConnection()
+        }
     }
 
     private var header: some View {
@@ -47,7 +52,7 @@ struct ContentView: View {
                 showHistory = true
             } label: {
                 Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 21, weight: .medium))
+                    .font(.system(size: 21))
                     .foregroundStyle(.white)
                     .frame(width: 46, height: 46)
                     .background(.white.opacity(0.07))
@@ -126,13 +131,61 @@ struct ContentView: View {
         }
     }
 
+    private var serverStatus: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(server.isConnected ? .green : .red)
+                .frame(width: 9, height: 9)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(server.isChecking
+                     ? "جاري فحص الاتصال..."
+                     : server.isConnected
+                        ? "السيرفر متصل"
+                        : "السيرفر غير متصل")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+
+                Text(server.isConnected
+                     ? server.serverName
+                     : server.errorMessage.isEmpty
+                        ? "اضغط لإعادة المحاولة"
+                        : server.errorMessage)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            if server.isConnected {
+                Image(systemName: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+            } else {
+                Button {
+                    Task {
+                        await server.checkConnection()
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .foregroundStyle(purple)
+                }
+                .disabled(server.isChecking)
+            }
+        }
+        .padding(14)
+        .background(.white.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+        .padding(.bottom, 12)
+    }
+
     private var messageBar: some View {
         HStack(spacing: 12) {
             Button {
-                // File attachment will be added later.
+                // Attachments will be implemented later.
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.system(size: 19))
                     .foregroundStyle(purple)
             }
 

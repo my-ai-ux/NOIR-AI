@@ -97,6 +97,8 @@ jobs:
 
       - name: Build Archive
         run: |
+          mkdir -p build
+          set -o pipefail
           xcodebuild \
             -project NOIRAI.xcodeproj \
             -scheme NOIRAI \
@@ -106,7 +108,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            archive
+            archive 2>&1 | tee build/xcode.log | grep -E "error:|ARCHIVE FAILED" || true
+          test -d build/NOIRAI.xcarchive
 
       - name: Package Unsigned IPA
         run: |

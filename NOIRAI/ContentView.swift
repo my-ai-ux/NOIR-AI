@@ -6,7 +6,7 @@ struct ContentView: View {
     @State private var sessions: [ChatSessionItem] = []
     @State private var currentSessionId: String? = nil
     @State private var inputText: String = ""
-    @State private var selectedProvider: String = "gemini"
+    @State private var selectedProvider: String = "openrouter"
     @State private var isSending: Bool = false
     @State private var showHistorySheet: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
@@ -14,9 +14,9 @@ struct ContentView: View {
     @State private var errorMessage: String? = nil
 
     private let providers: [(id: String, title: String)] = [
-        ("gemini", "Gemini"),
         ("openrouter", "OpenRouter"),
-        ("noir", "NOIR AI")
+        ("noir", "NOIR AI"),
+        ("gemini", "Gemini")
     ]
 
     var body: some View {
@@ -120,18 +120,26 @@ struct ContentView: View {
             ScrollView {
                 LazyVStack(spacing: 16) {
                     if messages.isEmpty {
-                        VStack(spacing: 10) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 32))
-                                .foregroundStyle(Color(hex: "10B981"))
+                        VStack(spacing: 12) {
+                            Image("AppLogo")
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 78, height: 78)
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                        .stroke(Color(hex: "10B981").opacity(0.35), lineWidth: 1.5)
+                                )
+                                .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+
                             Text("كيف أساعدك اليوم؟")
                                 .font(.system(size: 21, weight: .bold))
                                 .foregroundStyle(Color(hex: "0F172A"))
-                            Text("محادثاتك محفوظة تلقائياً ومتصل بالسيرفر مباشرة")
+                            Text("NOIR AI • محادثاتك محفوظة ومتصلة بالسيرفر مباشرة")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.top, 90)
+                        .padding(.top, 80)
                     }
 
                     if let err = errorMessage {
@@ -189,14 +197,12 @@ struct ContentView: View {
                             .stroke(Color.black.opacity(0.06), lineWidth: 1)
                     )
             } else {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "0F172A"))
-                        .frame(width: 30, height: 30)
-                    Text("N")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(hex: "10B981"))
-                }
+                Image("AppLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 32, height: 32)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color(hex: "10B981").opacity(0.35), lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(msg.content)

@@ -1,10 +1,12 @@
 import SwiftUI
 import PhotosUI
+import AVFoundation
 
 private let noirInk = Color(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0)
 private let noirSubtle = Color(red: 100.0 / 255.0, green: 116.0 / 255.0, blue: 139.0 / 255.0)
 private let noirAccent = Color(red: 16.0 / 255.0, green: 185.0 / 255.0, blue: 129.0 / 255.0)
 private let noirBubble = Color(red: 244.0 / 255.0, green: 246.0 / 255.0, blue: 248.0 / 255.0)
+private let noirActionCircle = Color(red: 233.0 / 255.0, green: 236.0 / 255.0, blue: 239.0 / 255.0)
 
 private struct ModelOption: Identifiable, Equatable {
     let id: String
@@ -12,7 +14,45 @@ private struct ModelOption: Identifiable, Equatable {
     let subtitle: String
 }
 
+private final class SpeechPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    @Published var speakingId: UUID? = nil
+    private let synthesizer = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func toggle(text: String, id: UUID) {
+        if speakingId == id {
+            synthesizer.stopSpeaking(at: .immediate)
+            speakingId = nil
+            return
+        }
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "ar-SA") ?? AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        speakingId = id
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        synthesizer.stopSpeaking(at: .immediate)
+        speakingId = nil
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async { self.speakingId = nil }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async { self.speakingId = nil }
+    }
+}
+
 struct ContentView: View {
+    @StateObject private var speech = SpeechPlayer()
     @State private var messages: [ChatMessageItem] = []
     @State private var sessions: [ChatSessionItem] = []
     @State private var currentSessionId: String? = nil
@@ -25,6 +65,11 @@ struct ContentView: View {
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var attachedImage: UIImage? = nil
     @State private var friendlyError: String? = nil
+    @State private var copiedMessageId: UUID? = nil
+    @State private var sharePayload: String? = nil
+    @State private var showShareSheet: Bool = false
+
+    @FocusState private var isInputFocused: Bool
 
     private let modelOptions: [ModelOption] = [
         ModelOption(id: "openrouter", label: "OpenRouter", subtitle: "سريع • نماذج مجانية"),
@@ -51,8 +96,8 @@ struct ContentView: View {
                     chatViewport
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    glassComposer
-                        .padding(.bottom, 6)
+                    unifiedComposerBar
+                        .padding(.bottom, 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -75,6 +120,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.light)
+        .sheet(isPresented: $showShareSheet) {
+            if let text = sharePayload {
+                ShareSheet(items: [text])
+            }
+        }
         .onChange(of: selectedPhotoItem) { _, newItem in
             Task {
                 if let data = try? await newItem?.loadTransferable(type: Data.self),
@@ -88,87 +138,87 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - الشريط العلوي الزجاجي (نظام iOS 27 Glass)
+    // MARK: - الشريط العلوي الزجاجي (iOS 26 / iOS 27 Liquid Glass)
 
     private var glassTopBar: some View {
-        HStack(spacing: 10) {
-            // زر المحادثة الجديدة
-            Button {
-                startNewChat()
-            } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(noirInk)
-                    .frame(width: 40, height: 40)
-                    .background(glassSurface(shape: Circle()))
-            }
+        glassContainerView(spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    startNewChat()
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(noirInk)
+                        .frame(width: 40, height: 40)
+                        .applyLiquidGlass(in: Circle())
+                }
 
-            Spacer(minLength: 4)
+                Spacer(minLength: 4)
 
-            // كبسولة اختيار النموذج في سطر واحد نظيف
-            Menu {
-                ForEach(modelOptions) { option in
-                    Button {
-                        selectedProvider = option.id
-                        friendlyError = nil
-                    } label: {
-                        HStack {
-                            Text(option.label)
-                            if selectedProvider == option.id {
-                                Image(systemName: "checkmark")
+                Menu {
+                    ForEach(modelOptions) { option in
+                        Button {
+                            selectedProvider = option.id
+                            friendlyError = nil
+                        } label: {
+                            HStack {
+                                Text(option.label)
+                                if selectedProvider == option.id {
+                                    Image(systemName: "checkmark")
+                                }
                             }
                         }
                     }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(currentModelLabel)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(noirInk)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+
+                        Text("المتكيّف")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(noirSubtle)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(noirInk)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 38)
+                    .applyLiquidGlass(in: Capsule())
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(currentModelLabel)
-                        .font(.system(size: 14, weight: .bold))
+
+                Spacer(minLength: 4)
+
+                Button {
+                    isInputFocused = false
+                    Task { await loadSessions() }
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        isSidebarOpen = true
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(noirInk)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-
-                    Text("المتكيّف")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(noirSubtle)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(noirInk)
+                        .frame(width: 40, height: 40)
+                        .applyLiquidGlass(in: Circle())
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 38)
-                .background(glassSurface(shape: Capsule()))
             }
-
-            Spacer(minLength: 4)
-
-            // زر فتح القائمة الجانبية من اليمين
-            Button {
-                Task { await loadSessions() }
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                    isSidebarOpen = true
-                }
-            } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(noirInk)
-                    .frame(width: 40, height: 40)
-                    .background(glassSurface(shape: Circle()))
-            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
     }
 
-    // MARK: - منطقة المحادثة
+    // MARK: - منطقة المحادثة وأزرار الرد (نسخ • مشاركة • استماع)
 
     private var chatViewport: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 14) {
+                LazyVStack(spacing: 16) {
                     if messages.isEmpty && friendlyError == nil {
                         VStack(spacing: 12) {
                             Image("AppLogo")
@@ -215,7 +265,7 @@ struct ContentView: View {
                     }
 
                     ForEach(messages) { msg in
-                        messageBubble(msg)
+                        messageBlock(msg)
                             .id(msg.id)
                     }
 
@@ -245,55 +295,106 @@ struct ContentView: View {
         }
     }
 
-    private func messageBubble(_ msg: ChatMessageItem) -> some View {
+    private func messageBlock(_ msg: ChatMessageItem) -> some View {
         let isUser = msg.role == "user"
-        return HStack(alignment: .top, spacing: 10) {
-            if isUser {
-                Spacer(minLength: 48)
-                Text(msg.content)
-                    .font(.system(size: 15))
-                    .foregroundStyle(noirInk)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    .background(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(noirBubble)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .stroke(Color.black.opacity(0.05), lineWidth: 1)
-                            )
-                    )
-            } else {
-                Image("AppLogo")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(noirAccent.opacity(0.3), lineWidth: 1))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                if isUser {
+                    Spacer(minLength: 48)
+                    Text(msg.content)
+                        .font(.system(size: 15))
+                        .foregroundStyle(noirInk)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(noirBubble)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .stroke(Color.black.opacity(0.06), lineWidth: 1)
+                                )
+                        )
+                } else {
+                    Image("AppLogo")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 30, height: 30)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(noirAccent.opacity(0.3), lineWidth: 1))
 
-                Text(msg.content)
-                    .font(.system(size: 15))
-                    .foregroundStyle(noirInk)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .background(glassSurface(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+                    Text(msg.content)
+                        .font(.system(size: 15))
+                        .foregroundStyle(noirInk)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .applyLiquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-                Spacer(minLength: 16)
+                    Spacer(minLength: 12)
+                }
+            }
+
+            if !isUser {
+                HStack(spacing: 14) {
+                    Spacer().frame(width: 30)
+
+                    // زر الاستماع / قراءة الرد بالصوت
+                    Button {
+                        speech.toggle(text: msg.content, id: msg.id)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: speech.speakingId == msg.id ? "stop.circle.fill" : "speaker.wave.2")
+                            Text(speech.speakingId == msg.id ? "إيقاف" : "استماع")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(speech.speakingId == msg.id ? noirAccent : noirSubtle)
+                    }
+
+                    // زر نسخ الرد
+                    Button {
+                        UIPasteboard.general.string = msg.content
+                        copiedMessageId = msg.id
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                            if copiedMessageId == msg.id { copiedMessageId = nil }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: copiedMessageId == msg.id ? "checkmark" : "doc.on.doc")
+                            Text(copiedMessageId == msg.id ? "تم النسخ" : "نسخ")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(copiedMessageId == msg.id ? noirAccent : noirSubtle)
+                    }
+
+                    // زر مشاركة الرد
+                    Button {
+                        sharePayload = msg.content
+                        showShareSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.and.arrow.up")
+                            Text("مشاركة")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(noirSubtle)
+                    }
+
+                    Spacer()
+                }
             }
         }
     }
 
-    // MARK: - شريط الإدخال الزجاجي السفلي + زر الإلغاء وإعادة الكتابة
+    // MARK: - كبسولة الإدخال الموحدة (يمين + | وسط نص | يسار إرسال/إيقاف)
 
-    private var glassComposer: some View {
+    private var unifiedComposerBar: some View {
         VStack(spacing: 8) {
             if let img = attachedImage {
                 HStack(spacing: 10) {
                     Image(uiImage: img)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: 48, height: 48)
+                        .frame(width: 46, height: 46)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     Text("صورة جاهزة للإرسال")
                         .font(.system(size: 13))
@@ -309,54 +410,70 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(glassSurface(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
+                .applyLiquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 14)
             }
 
-            HStack(alignment: .bottom, spacing: 10) {
+            HStack(spacing: 10) {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                     Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 19, weight: .medium))
                         .foregroundStyle(noirInk)
-                        .frame(width: 40, height: 40)
-                        .background(glassSurface(shape: Circle()))
+                        .frame(width: 34, height: 34)
                 }
 
                 TextField("اسأل NOIR AI...", text: $inputText, axis: .vertical)
                     .lineLimit(1...5)
-                    .font(.system(size: 15))
+                    .font(.system(size: 16, weight: .regular))
                     .foregroundStyle(noirInk)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(glassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+                    .focused($isInputFocused)
+                    .onTapGesture {
+                        isInputFocused = true
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if isSending {
-                    // زر إلغاء الطلب وإرجاع النص للكتابة من جديد
                     Button {
                         cancelCurrentSend()
                     } label: {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .background(Color.red, in: Circle())
+                        ZStack {
+                            Circle()
+                                .fill(noirActionCircle)
+                                .frame(width: 44, height: 44)
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .stroke(noirInk, lineWidth: 2.2)
+                                .frame(width: 15, height: 15)
+                        }
                     }
                 } else {
                     Button {
                         startSend()
                     } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .background(
-                                canSend ? noirInk : Color.black.opacity(0.18),
-                                in: Circle()
-                            )
+                        ZStack {
+                            Circle()
+                                .fill(canSend ? noirInk : noirActionCircle)
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(canSend ? Color.white : noirInk)
+                        }
                     }
                     .disabled(!canSend)
                 }
             }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(Color.white.opacity(0.92))
+                    .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .stroke(Color.black.opacity(0.07), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.05), radius: 12, y: 3)
+            )
             .padding(.horizontal, 14)
         }
     }
@@ -379,12 +496,11 @@ struct ContentView: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(noirInk)
                         .frame(width: 32, height: 32)
-                        .background(glassSurface(shape: Circle()))
+                        .applyLiquidGlass(in: Circle())
                 }
             }
             .padding(.top, 52)
 
-            // شريط البحث داخل المحادثات
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(noirSubtle)
@@ -395,9 +511,8 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 38)
-            .background(glassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+            .applyLiquidGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-            // أزرار الوصول السريع
             VStack(spacing: 4) {
                 Button {
                     startNewChat()
@@ -487,7 +602,7 @@ struct ContentView: View {
                 Circle()
                     .fill(noirAccent)
                     .frame(width: 9, height: 9)
-                Text("NOIR AI • iOS 27 Glass")
+                Text("NOIR AI • Liquid Glass")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(noirInk)
                 Spacer()
@@ -497,7 +612,7 @@ struct ContentView: View {
         .padding(.horizontal, 16)
         .background(
             ZStack {
-                Color.white.opacity(0.82)
+                Color.white.opacity(0.84)
                 Rectangle().fill(.ultraThinMaterial)
             }
             .ignoresSafeArea()
@@ -527,33 +642,20 @@ struct ContentView: View {
         .contentShape(Rectangle())
     }
 
-    // MARK: - طبقة الزجاج الشفاف المتوافقة مع iOS 26 / iOS 27
+    // MARK: - حاوية ومُعدّل الزجاج السائل (Liquid Glass)
 
     @ViewBuilder
-    private func glassSurface<S: Shape>(shape: S) -> some View {
+    private func glassContainerView<Content: View>(spacing: CGFloat, @ViewBuilder content: () -> Content) -> some View {
         if #available(iOS 26.0, *) {
-            shape
-                .fill(Color.white.opacity(0.55))
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(
-                    shape.stroke(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.95), Color.black.opacity(0.08)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
-                )
-                .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
+            GlassEffectContainer(spacing: spacing) {
+                content()
+            }
         } else {
-            shape
-                .fill(.ultraThinMaterial)
-                .overlay(shape.stroke(Color.black.opacity(0.08), lineWidth: 1))
+            content()
         }
     }
 
-    // MARK: - منطق المحادثة والإلغاء
+    // MARK: - منطق المحادثة والإرسال والإلغاء والكيبورد
 
     private var canSend: Bool {
         (!inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachedImage != nil) && !isSending
@@ -568,8 +670,10 @@ struct ContentView: View {
     }
 
     private func startNewChat() {
+        speech.stop()
         sendTask?.cancel()
         isSending = false
+        isInputFocused = false
         currentSessionId = nil
         messages = []
         friendlyError = nil
@@ -583,6 +687,7 @@ struct ContentView: View {
         sendTask?.cancel()
         sendTask = nil
         isSending = false
+        isInputFocused = false
         if let last = messages.last, last.role == "user" {
             let restoredText = last.content
             messages.removeLast()
@@ -595,6 +700,8 @@ struct ContentView: View {
     private func startSend() {
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || attachedImage != nil else { return }
+
+        isInputFocused = false
 
         let prompt = trimmed.isEmpty ? "حلل هذه الصورة" : trimmed
         let imgToSend = attachedImage
@@ -646,4 +753,27 @@ struct ContentView: View {
         }
         return "تعذر إتمام الطلب حالياً، جرّب نموذجاً آخر من القائمة العلوية."
     }
+}
+
+private extension View {
+    @ViewBuilder
+    func applyLiquidGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            self
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(Color.black.opacity(0.08), lineWidth: 1))
+        }
+    }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

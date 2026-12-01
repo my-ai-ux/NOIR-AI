@@ -1,13 +1,15 @@
-
 import SwiftUI
 
 @main
 struct NOIRAIApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AuthFlowView()
                 .preferredColorScheme(.dark)
-                .environment(\.layoutDirection, .rightToLeft)
+                .environment(
+                    \.layoutDirection,
+                    .rightToLeft
+                )
         }
     }
 }

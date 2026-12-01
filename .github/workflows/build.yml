@@ -12,6 +12,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Generate App Icon & Logo Assets
+        run: |
+          mkdir -p NOIRAI/Assets.xcassets/AppIcon.appiconset NOIRAI/Assets.xcassets/AppLogo.imageset
+          cat << 'EOF' > NOIRAI/Assets.xcassets/Contents.json
+          { "info": { "version": 1, "author": "xcode" } }
+          EOF
+          cat << 'EOF' > NOIRAI/Assets.xcassets/AppLogo.imageset/Contents.json
+          {
+            "images": [
+              { "filename": "logo.png", "idiom": "universal", "scale": "1x" },
+              { "filename": "logo.png", "idiom": "universal", "scale": "2x" },
+              { "filename": "logo.png", "idiom": "universal", "scale": "3x" }
+            ],
+            "info": { "version": 1, "author": "xcode" }
+          }
+          EOF
+          cat << 'EOF' > NOIRAI/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images": [
+              { "filename": "icon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }
+            ],
+            "info": { "version": 1, "author": "xcode" }
+          }
+          EOF
+          python3 - << 'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          img = Image.new("RGBA", (1024, 1024), (15, 23, 42, 255))
+          draw = ImageDraw.Draw(img)
+          draw.rounded_rectangle([90, 90, 934, 934], radius=210, outline=(16, 185, 129, 255), width=14)
+          draw.ellipse([360, 210, 664, 514], fill=(16, 185, 129, 255))
+          try:
+              font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 220)
+          except Exception:
+              font = ImageFont.load_default()
+          draw.text((435, 245), "N", fill=(15, 23, 42, 255), font=font)
+          img.save("NOIRAI/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
+          img.save("NOIRAI/Assets.xcassets/AppLogo.imageset/logo.png")
+          PY
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

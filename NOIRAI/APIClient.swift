@@ -31,8 +31,15 @@ final class NOIRAPIClient {
     let apiKey = "noir_live_d2afc19dbf2040139b3902498987a2f1"
     let userId = "owner"
 
-    private func makeRequest(path: String, method: String = "GET", body: Data? = nil, contentType: String = "application/json") -> URLRequest {
-        var req = URLRequest(url: URL(string: baseURL + path)!)
+    private func endpoint(_ path: String) throws -> URL {
+        guard let url = URL(string: baseURL + path) else {
+            throw URLError(.badURL)
+        }
+        return url
+    }
+
+    private func makeRequest(path: String, method: String = "GET", body: Data? = nil, contentType: String = "application/json") throws -> URLRequest {
+        var req = URLRequest(url: try endpoint(path))
         req.httpMethod = method
         req.timeoutInterval = 180
         req.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
@@ -42,14 +49,14 @@ final class NOIRAPIClient {
     }
 
     func fetchSessions() async throws -> [ChatSessionItem] {
-        let req = makeRequest(path: "/sessions?user_id=\(userId)")
+        let req = try makeRequest(path: "/sessions?user_id=\(userId)")
         let (data, _) = try await URLSession.shared.data(for: req)
         struct Resp: Decodable { let sessions: [ChatSessionItem] }
         return try JSONDecoder().decode(Resp.self, from: data).sessions
     }
 
     func fetchMessages(sessionId: String) async throws -> [ChatMessageItem] {
-        let req = makeRequest(path: "/sessions/\(sessionId)")
+        let req = try makeRequest(path: "/sessions/\(sessionId)")
         let (data, _) = try await URLSession.shared.data(for: req)
         struct RawMsg: Decodable { let role: String; let content: String; let model: String?; let attachment_url: String? }
         struct Resp: Decodable { let messages: [RawMsg] }
@@ -58,7 +65,7 @@ final class NOIRAPIClient {
     }
 
     func deleteSession(sessionId: String) async throws {
-        let req = makeRequest(path: "/sessions/\(sessionId)", method: "DELETE")
+        let req = try makeRequest(path: "/sessions/\(sessionId)", method: "DELETE")
         _ = try await URLSession.shared.data(for: req)
     }
 
@@ -67,11 +74,8 @@ final class NOIRAPIClient {
             throw URLError(.cannotConvertToBinaryData)
         }
         let boundary = "Boundary-\(UUID().uuidString)"
-        var req = URLRequest(url: URL(string: baseURL + "/upload")!)
-        req.httpMethod = "POST"
+        var req = try makeRequest(path: "/upload", method: "POST", contentType: "multipart/form-data; boundary=\(boundary)")
         req.timeoutInterval = 90
-        req.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
-        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
         var body = Data()
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
@@ -96,7 +100,7 @@ final class NOIRAPIClient {
         if let img = imagePath { payload["image_path"] = img }
 
         let body = try JSONSerialization.data(withJSONObject: payload)
-        let req = makeRequest(path: "/chat", method: "POST", body: body)
+        let req = try makeRequest(path: "/chat", method: "POST", body: body)
         let (data, resp) = try await URLSession.shared.data(for: req)
 
         if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {

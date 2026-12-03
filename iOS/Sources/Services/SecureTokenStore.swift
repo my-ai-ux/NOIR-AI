@@ -1,12 +1,20 @@
-
 import Foundation
 import Security
 
 enum SecureTokenStore {
-    private static let service = "com.noir.ai.authentication"
-    private static let account = "access_token"
 
-    static func save(_ token: String) throws {
+    private static let service = "com.noir.ai.authentication"
+
+    private static let accessAccount = "access_token"
+    private static let refreshAccount = "refresh_token"
+
+    // MARK: - Save Token
+
+    private static func save(
+        _ token: String,
+        account: String
+    ) throws {
+
         let data = Data(token.utf8)
 
         let query: [String: Any] = [
@@ -27,7 +35,9 @@ enum SecureTokenStore {
         )
 
         if status == errSecItemNotFound {
+
             var newItem = query
+
             attributes.forEach {
                 newItem[$0.key] = $0.value
             }
@@ -40,12 +50,16 @@ enum SecureTokenStore {
             guard addStatus == errSecSuccess else {
                 throw KeychainError.operationFailed(addStatus)
             }
+
         } else if status != errSecSuccess {
             throw KeychainError.operationFailed(status)
         }
     }
 
-    static func read() -> String? {
+    // MARK: - Read Token
+
+    private static func read(account: String) -> String? {
+
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -69,7 +83,10 @@ enum SecureTokenStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func delete() throws {
+    // MARK: - Delete Token
+
+    private static func delete(account: String) throws {
+
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -82,6 +99,73 @@ enum SecureTokenStore {
               status == errSecItemNotFound else {
             throw KeychainError.operationFailed(status)
         }
+    }
+
+    // MARK: - Access Token
+
+    static func saveAccessToken(_ token: String) throws {
+        try save(token, account: accessAccount)
+    }
+
+    static func readAccessToken() -> String? {
+        read(account: accessAccount)
+    }
+
+    static func deleteAccessToken() throws {
+        try delete(account: accessAccount)
+    }
+
+    // MARK: - Refresh Token
+
+    static func saveRefreshToken(_ token: String) throws {
+        try save(token, account: refreshAccount)
+    }
+
+    static func readRefreshToken() -> String? {
+        read(account: refreshAccount)
+    }
+
+    static func deleteRefreshToken() throws {
+        try delete(account: refreshAccount)
+    }
+
+    // MARK: - Save Both
+
+    static func saveSession(
+        accessToken: String,
+        refreshToken: String
+    ) throws {
+
+        try saveAccessToken(accessToken)
+
+        do {
+            try saveRefreshToken(refreshToken)
+        } catch {
+            try? deleteAccessToken()
+            throw error
+        }
+    }
+
+    // MARK: - Delete Both
+
+    static func deleteSession() throws {
+
+        try deleteAccessToken()
+        try deleteRefreshToken()
+    }
+
+    // MARK: - Backward Compatibility
+
+    static func save(_ token: String) throws {
+        try saveAccessToken(token)
+    }
+
+    static func read() -> String? {
+        readAccessToken()
+    }
+
+    static func delete() throws {
+        try deleteSession()
     }
 }
 

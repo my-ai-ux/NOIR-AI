@@ -1,4 +1,3 @@
-
 import SwiftUI
 
 struct LoginView: View {
@@ -31,6 +30,8 @@ struct LoginView: View {
                                 text: $auth.email
                             )
                             .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
 
                             AuthInputField(
                                 title: "كلمة المرور",
@@ -44,6 +45,7 @@ struct LoginView: View {
                             Text(auth.errorMessage)
                                 .font(.system(size: 12))
                                 .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
                         }
 
                         if !auth.infoMessage.isEmpty {
@@ -53,15 +55,24 @@ struct LoginView: View {
                         }
 
                         Button {
-                            _ = auth.validateLogin()
+                            Task {
+                                await auth.login()
+                            }
                         } label: {
-                            Text("تسجيل الدخول")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(NOIRTheme.purple)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                            HStack(spacing: 10) {
+                                if auth.isLoading {
+                                    ProgressView()
+                                        .tint(.black)
+                                }
+
+                                Text(auth.isLoading ? "جارٍ تسجيل الدخول..." : "تسجيل الدخول")
+                                    .font(.system(size: 16, weight: .bold))
+                            }
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(NOIRTheme.purple)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
                         }
                         .disabled(!auth.canLogin)
 
@@ -79,6 +90,7 @@ struct LoginView: View {
                             }
                             .font(.system(size: 13, weight: .semibold))
                         }
+                        .disabled(auth.isLoading)
                     }
                     .padding(24)
                     .frame(maxWidth: 480)

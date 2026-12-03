@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   ios:
-    name: Prepare iOS Build
+    name: Build NOIR AI for iOS
     runs-on: xcode-27
 
     steps:
@@ -20,23 +20,29 @@ jobs:
 
       - name: Check Xcode
         run: |
-          echo "Checking macOS runner..."
-          sw_vers
-
-          echo "Checking Xcode..."
           xcodebuild -version
-
-          echo "Checking iOS SDK..."
           xcodebuild -showsdks
 
-      - name: Check Project Structure
+      - name: Install XcodeGen
         run: |
-          echo "Checking NOIR AI project..."
+          brew install xcodegen
 
-          if [ -d "iOS/NOIR.xcodeproj" ]; then
-            echo "Xcode project found."
-            xcodebuild -list -project iOS/NOIR.xcodeproj
-          else
-            echo "NOIR AI iOS project has not been created yet."
-            echo "The Mac runner is ready for the next development step."
-          fi
+      - name: Generate Xcode Project
+        run: |
+          cd iOS
+          xcodegen generate --spec project.yml
+
+      - name: Verify Xcode Project
+        run: |
+          xcodebuild -list -project iOS/NOIRAI.xcodeproj
+
+      - name: Build NOIR AI
+        run: |
+          xcodebuild \
+            -project iOS/NOIRAI.xcodeproj \
+            -scheme NOIRAI \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

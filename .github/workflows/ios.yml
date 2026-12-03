@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   ios:
-    name: Build NOIR AI for iOS
+    name: Build NOIR AI Unsigned IPA
     runs-on: xcode-27
 
     steps:
@@ -36,13 +36,41 @@ jobs:
         run: |
           xcodebuild -list -project iOS/NOIRAI.xcodeproj
 
-      - name: Build NOIR AI
+      - name: Build NOIR AI for iPhone
         run: |
           xcodebuild \
             -project iOS/NOIRAI.xcodeproj \
             -scheme NOIRAI \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
+
+      - name: Package Unsigned IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: NOIR AI.app not found"
+            exit 1
+          fi
+
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+
+          ditto -c -k --sequesterRsrc --keepParent Payload NOIR-AI-Unsigned.ipa
+
+          echo "IPA CREATED SUCCESSFULLY"
+          ls -lh NOIR-AI-Unsigned.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOIR-AI-Unsigned-IPA
+          path: NOIR-AI-Unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

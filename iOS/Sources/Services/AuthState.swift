@@ -9,22 +9,28 @@ final class AuthState: ObservableObject {
     @Published private(set) var isAuthenticated = false
     @Published private(set) var email: String?
     @Published private(set) var isRefreshing = false
+    @Published private(set) var isRestoringSession = true
 
-    init() {
-        restoreSession()
-    }
+    init() {}
 
     // MARK: - Restore Session
 
-    func restoreSession() {
+    func restoreSession() async {
 
-        let accessToken = SecureTokenStore.readAccessToken()
-        let refreshToken = SecureTokenStore.readRefreshToken()
+        isRestoringSession = true
+        defer {
+            isRestoringSession = false
+        }
 
-        if accessToken != nil && refreshToken != nil {
-            isAuthenticated = true
-        } else {
-            clearLocalSession()
+        guard SecureTokenStore.readRefreshToken() != nil else {
+            signOut()
+            return
+        }
+
+        do {
+            try await refreshSession()
+        } catch {
+            signOut()
         }
     }
 
@@ -60,7 +66,7 @@ final class AuthState: ObservableObject {
     func refreshSession() async throws {
 
         guard !isRefreshing else {
-            return
+            throw APIError.unauthorized
         }
 
         guard let refreshToken = SecureTokenStore.readRefreshToken() else {

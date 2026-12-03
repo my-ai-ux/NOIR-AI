@@ -1,4 +1,3 @@
-
 name: NOIRAI
 
 options:
@@ -17,8 +16,11 @@ targets:
   NOIRAI:
     type: application
     platform: iOS
+
     sources:
       - path: Sources
+      - path: Assets.xcassets
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.noir.ai
@@ -29,5 +31,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
     scheme:
       testTargets: []

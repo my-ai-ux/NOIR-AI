@@ -3,6 +3,7 @@ import SwiftUI
 struct RegistrationView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var auth = AuthViewModel()
+    @State private var showVerification = false
 
     var body: some View {
         ZStack {
@@ -32,6 +33,8 @@ struct RegistrationView: View {
                             text: $auth.email
                         )
                         .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
 
                         AuthInputField(
                             title: "كلمة المرور",
@@ -52,6 +55,7 @@ struct RegistrationView: View {
                         Text(auth.errorMessage)
                             .font(.system(size: 12))
                             .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
                     }
 
                     if !auth.infoMessage.isEmpty {
@@ -61,15 +65,28 @@ struct RegistrationView: View {
                     }
 
                     Button {
-                        _ = auth.validateRegistration()
+                        Task {
+                            let success = await auth.register()
+
+                            if success {
+                                showVerification = true
+                            }
+                        }
                     } label: {
-                        Text("إنشاء الحساب")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.black)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(NOIRTheme.purple)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                        HStack(spacing: 10) {
+                            if auth.isLoading {
+                                ProgressView()
+                                    .tint(.black)
+                            }
+
+                            Text(auth.isLoading ? "جارٍ إنشاء الحساب..." : "إنشاء الحساب")
+                                .font(.system(size: 16, weight: .bold))
+                        }
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(NOIRTheme.purple)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
                     .disabled(!auth.canRegister)
 
@@ -80,11 +97,15 @@ struct RegistrationView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(NOIRTheme.purple)
                     }
+                    .disabled(auth.isLoading)
                 }
                 .padding(24)
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
+        }
+        .navigationDestination(isPresented: $showVerification) {
+            VerificationView(email: auth.email.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         .toolbar(.hidden, for: .navigationBar)
         .tint(NOIRTheme.purple)
